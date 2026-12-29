@@ -1,0 +1,9 @@
+{
+	"id": "obsidian-location-weather",
+	"name": "Location & Weather",
+	"version": "1.0.0",
+	"minAppVersion": "1.4.0",
+	"description": "Insert your current location (from resolved address down to GPS coordinates) and optional current weather via hotkeys, inline text commands, or the command palette.",
+	"author": "Location & Weather Contributors",
+	"isDesktopOnly": false
+}

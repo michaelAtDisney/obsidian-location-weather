@@ -1,0 +1,93 @@
+/* Suggestion popup & format picker modal */
+.loc-weather-suggestion {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 2px 0;
+}
+
+.loc-weather-suggestion-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.loc-weather-suggestion-title {
+	font-weight: 500;
+	color: var(--text-normal);
+}
+
+.loc-weather-suggestion-sub {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.loc-weather-badge {
+	font-size: var(--font-ui-smaller);
+	padding: 1px 6px;
+	border-radius: var(--radius-s);
+	font-weight: 500;
+	flex-shrink: 0;
+}
+
+.loc-weather-badge-weather {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+/* Settings live preview card & usage hint */
+.loc-weather-preview-card {
+	background-color: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: 12px 14px;
+	margin-bottom: 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.loc-weather-preview-heading {
+	font-size: var(--font-ui-small);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--text-muted);
+}
+
+.loc-weather-preview-row {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.loc-weather-preview-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.loc-weather-preview-value {
+	display: block;
+	padding: 6px 8px;
+	border-radius: var(--radius-s);
+	background-color: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-small);
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.loc-weather-hint {
+	background-color: var(--background-secondary-alt);
+	border-left: 3px solid var(--interactive-accent);
+	padding: 10px 12px;
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	margin-bottom: 18px;
+	line-height: 1.5;
+}
