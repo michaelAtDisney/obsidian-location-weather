@@ -109,10 +109,12 @@ export type MapLinkFormat =
 	| "geo-uri";
 
 export type MapStyle =
-	| "voyager"
-	| "positron"
-	| "dark-matter"
 	| "osm"
+	| "esri-street"
+	| "esri-light"
+	| "esri-dark"
+	| "esri-topo"
+	| "esri-satellite"
 	| "google";
 
 export type MapImageSize = "compact" | "standard" | "large";
@@ -179,7 +181,7 @@ export const DEFAULT_SETTINGS: LocationWeatherSettings = {
 	googleMapsApiKey: "",
 
 	includeMapByDefault: false,
-	mapStyle: "voyager",
+	mapStyle: "osm",
 	mapZoom: 15,
 	mapImageSize: "standard",
 	mapDisplayWidth: 480,

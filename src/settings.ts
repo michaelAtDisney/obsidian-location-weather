@@ -275,14 +275,16 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Map style")
 			.setDesc(
-				"Tile style used to render the pinned map image. CARTO and OpenStreetMap work free with no API key."
+				"Tile style used to render the pinned map image. OpenStreetMap and Esri styles work free with no API key."
 			)
 			.addDropdown((dropdown) =>
 				dropdown
-					.addOption("voyager", "CARTO Voyager — Clean street map (Free)")
-					.addOption("positron", "CARTO Positron — Minimal light (Free)")
-					.addOption("dark-matter", "CARTO Dark Matter — Dark theme (Free)")
 					.addOption("osm", "OpenStreetMap Standard (Free)")
+					.addOption("esri-street", "Esri World Street Map (Free)")
+					.addOption("esri-light", "Esri Light Gray — Minimal light (Free)")
+					.addOption("esri-dark", "Esri Dark Gray — Dark theme (Free)")
+					.addOption("esri-topo", "Esri Topographic — Relief & contours (Free)")
+					.addOption("esri-satellite", "Esri Satellite Imagery (Free)")
 					.addOption("google", "Google Static Maps (Requires API key)")
 					.setValue(this.plugin.settings.mapStyle)
 					.onChange(async (value) => {

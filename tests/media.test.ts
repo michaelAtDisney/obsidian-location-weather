@@ -5,6 +5,7 @@ import {
 	computeTileLayout,
 	getMapAttributionText,
 	getMapDimensions,
+	normalizeMapStyle,
 } from "../src/mapImage";
 import {
 	getWeatherIconDataUri,
@@ -49,14 +50,25 @@ describe("map tile layout & URLs", () => {
 		}
 	});
 
-	it("builds valid tile URLs and attributions for each free map style", () => {
-		expect(buildTileUrl("voyager", 15, 5271, 12724)).toContain("basemaps.cartocdn.com/rastertiles/voyager/15/5271/12724@2x.png");
-		expect(buildTileUrl("positron", 15, 5271, 12724)).toContain("basemaps.cartocdn.com/light_all/15/5271/12724@2x.png");
-		expect(buildTileUrl("dark-matter", 15, 5271, 12724)).toContain("basemaps.cartocdn.com/dark_all/15/5271/12724@2x.png");
-		expect(buildTileUrl("osm", 15, 5271, 12724)).toBe("https://tile.openstreetmap.org/15/5271/12724.png");
+	it("builds valid tile URLs and attributions for each free map style and migrates legacy CARTO styles", () => {
+		expect(buildTileUrl("osm", 15, 5240, 12663)).toBe(
+			"https://tile.openstreetmap.org/15/5240/12663.png"
+		);
+		expect(buildTileUrl("esri-street", 15, 5240, 12663)).toBe(
+			"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/15/12663/5240"
+		);
+		expect(buildTileUrl("esri-light", 15, 5240, 12663)).toContain("World_Light_Gray_Base/MapServer/tile/15/12663/5240");
+		expect(buildTileUrl("esri-dark", 15, 5240, 12663)).toContain("World_Dark_Gray_Base/MapServer/tile/15/12663/5240");
+		expect(buildTileUrl("esri-topo", 15, 5240, 12663)).toContain("World_Topo_Map/MapServer/tile/15/12663/5240");
+		expect(buildTileUrl("esri-satellite", 15, 5240, 12663)).toContain("World_Imagery/MapServer/tile/15/12663/5240");
+
+		expect(normalizeMapStyle("voyager")).toBe("osm");
+		expect(normalizeMapStyle("positron")).toBe("esri-light");
+		expect(normalizeMapStyle("dark-matter")).toBe("esri-dark");
+		expect(normalizeMapStyle("esri-satellite")).toBe("esri-satellite");
 
 		expect(getMapAttributionText("osm")).toContain("OpenStreetMap");
-		expect(getMapAttributionText("voyager")).toContain("CARTO");
+		expect(getMapAttributionText("esri-street")).toContain("Esri");
 		expect(getMapDimensions("compact")).toEqual({ width: 420, height: 220 });
 		expect(getMapDimensions("large")).toEqual({ width: 800, height: 420 });
 	});

@@ -6,7 +6,7 @@ import {
 	templateUsesToken,
 } from "./formatting";
 import { LocationService } from "./location";
-import { createMapEmbed, ensureWeatherIconEmbed } from "./mapImage";
+import { createMapEmbed, ensureWeatherIconEmbed, normalizeMapStyle } from "./mapImage";
 import { LocationFormatPickerModal } from "./modal";
 import { LocationWeatherSettingTab } from "./settings";
 import { LocationTextCommandSuggest } from "./suggest";
@@ -191,6 +191,9 @@ export default class LocationWeatherPlugin extends Plugin {
 		if (loaded && loaded.weatherIconStyle === undefined && loaded.showWeatherIcons === false) {
 			this.settings.weatherIconStyle = "none";
 		}
+
+		// Migrate legacy CARTO mapStyle values (CARTO now requires an API key)
+		this.settings.mapStyle = normalizeMapStyle(this.settings.mapStyle);
 	}
 
 	async saveSettings(): Promise<void> {

@@ -2,7 +2,7 @@
 
 Insert your current location (from a full resolved street address down to raw GPS coordinates), a **pinned map image**, and **optional current weather (with emoji or crisp SVG weather icon images)** directly into any Obsidian note using **hotkeys**, an **inline text command**, or the **Command Palette**.
 
-Works on **Desktop (macOS, Windows, Linux)** and **Mobile (iOS, Android)** with **zero API keys required** out of the box (powered by OpenStreetMap Nominatim, CARTO / OpenStreetMap map tiles, and Open-Meteo, with automatic IP-geolocation fallback when desktop OS location services are unavailable).
+Works on **Desktop (macOS, Windows, Linux)** and **Mobile (iOS, Android)** with **zero API keys required** out of the box (powered by OpenStreetMap Nominatim, OpenStreetMap / Esri map tiles, and Open-Meteo, with automatic IP-geolocation fallback when desktop OS location services are unavailable).
 
 ---
 
@@ -55,10 +55,12 @@ Optional **Map Link** wrapping in Settings: wrap any location text in a clickabl
 - Renders a crisp 2× Retina PNG map centered on your exact coordinates with a red location pin and saves it directly into your Obsidian vault (respecting Obsidian's default attachment folder, or a custom folder you configure), embedding it cleanly via `![[location-map-...png|480]]` (or standard Markdown image links if Wikilinks are disabled).
 - Because the image is saved in your vault, your notes keep their maps **offline forever**.
 - **Free zero-key map styles**:
-  - **CARTO Voyager** *(default — clean modern street map)*
-  - **CARTO Positron** *(minimal light)*
-  - **CARTO Dark Matter** *(sleek dark theme)*
-  - **OpenStreetMap Standard**
+  - **OpenStreetMap Standard** *(default — crisp street & landmark map)*
+  - **Esri World Street Map** *(clean street map with highway shields)*
+  - **Esri Light Gray** *(minimal light)*
+  - **Esri Dark Gray** *(sleek dark theme)*
+  - **Esri Topographic** *(shaded relief & contours)*
+  - **Esri Satellite Imagery** *(aerial photography)*
   - **Google Static Maps** *(optional, if you supply your own Google Maps API key)*
 - Configurable **zoom level** (`10`–`18`), **resolution** (`420×220`, `600×320`, `800×420`), and **display width in note**.
 

@@ -102,38 +102,65 @@ export function computeTileLayout(
 	return { zoom, width, height, tiles };
 }
 
-export function buildTileUrl(style: Exclude<MapStyle, "google">, z: number, x: number, y: number): string {
-	// Distribute across CARTO subdomains deterministically
-	const subdomains = ["a", "b", "c", "d"];
-	const sub = subdomains[Math.abs(x + y) % subdomains.length];
-
+export function normalizeMapStyle(style: string | undefined): MapStyle {
 	switch (style) {
-		case "positron":
-			return `https://${sub}.basemaps.cartocdn.com/light_all/${z}/${x}/${y}@2x.png`;
-		case "dark-matter":
-			return `https://${sub}.basemaps.cartocdn.com/dark_all/${z}/${x}/${y}@2x.png`;
-		case "osm":
-			return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 		case "voyager":
+			return "osm";
+		case "positron":
+			return "esri-light";
+		case "dark-matter":
+			return "esri-dark";
+		case "osm":
+		case "esri-street":
+		case "esri-light":
+		case "esri-dark":
+		case "esri-topo":
+		case "esri-satellite":
+		case "google":
+			return style;
 		default:
-			return `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}@2x.png`;
+			return "osm";
+	}
+}
+
+export function buildTileUrl(
+	style: Exclude<MapStyle, "google">,
+	z: number,
+	x: number,
+	y: number
+): string {
+	switch (style) {
+		case "esri-street":
+			return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`;
+		case "esri-light":
+			return `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`;
+		case "esri-dark":
+			return `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${z}/${y}/${x}`;
+		case "esri-topo":
+			return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`;
+		case "esri-satellite":
+			return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+		case "osm":
+		default:
+			return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 	}
 }
 
 export function getMapAttributionText(style: MapStyle): string {
-	if (style === "osm") {
-		return "© OpenStreetMap contributors";
+	switch (style) {
+		case "osm":
+			return "© OpenStreetMap contributors";
+		case "google":
+			return "";
+		default:
+			return "© Esri";
 	}
-	if (style === "google") {
-		return "";
-	}
-	return "© OpenStreetMap · © CARTO";
 }
 
 export type BinaryFetchFn = (
 	url: string,
 	headers?: Record<string, string>
-) => Promise<{ status: number; arrayBuffer: ArrayBuffer }>;
+) => Promise<{ status: number; arrayBuffer: ArrayBuffer; contentType?: string }>;
 
 export const obsidianBinaryFetch: BinaryFetchFn = async (url, headers) => {
 	const res = await requestUrl({
@@ -142,16 +169,32 @@ export const obsidianBinaryFetch: BinaryFetchFn = async (url, headers) => {
 		headers,
 		throw: false,
 	});
+	const contentType =
+		res.headers?.["content-type"] ?? res.headers?.["Content-Type"];
 	return {
 		status: res.status,
 		arrayBuffer: res.arrayBuffer,
+		contentType,
 	};
 };
 
-async function decodePngTile(
-	buffer: ArrayBuffer
+function detectImageMimeType(buffer: ArrayBuffer, headerType?: string): string {
+	if (headerType && headerType.startsWith("image/")) {
+		return headerType.split(";")[0].trim();
+	}
+	const bytes = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
+	if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+		return "image/jpeg";
+	}
+	return "image/png";
+}
+
+async function decodeTileImage(
+	buffer: ArrayBuffer,
+	contentType?: string
 ): Promise<CanvasImageSource> {
-	const blob = new Blob([buffer], { type: "image/png" });
+	const mime = detectImageMimeType(buffer, contentType);
+	const blob = new Blob([buffer], { type: mime });
 	if (typeof createImageBitmap === "function") {
 		return await createImageBitmap(blob);
 	}
@@ -270,7 +313,7 @@ async function canvasToPngArrayBuffer(canvas: HTMLCanvasElement): Promise<ArrayB
 
 /**
  * Generates a PNG map image centered on `coords` with a location pin.
- * Uses zero-key CARTO / OpenStreetMap tiles stitched via an offscreen canvas,
+ * Uses zero-key OpenStreetMap / Esri tiles stitched via an offscreen canvas,
  * or Google Static Maps when configured with an API key.
  */
 export async function generateMapPng(
@@ -280,12 +323,13 @@ export async function generateMapPng(
 ): Promise<ArrayBuffer> {
 	const { width, height } = getMapDimensions(settings.mapImageSize);
 	const zoom = Math.min(18, Math.max(10, Math.round(settings.mapZoom)));
+	const effectiveStyle = normalizeMapStyle(settings.mapStyle);
 
-	if (settings.mapStyle === "google") {
+	if (effectiveStyle === "google") {
 		const apiKey = settings.googleMapsApiKey.trim();
 		if (!apiKey) {
 			throw new Error(
-				"Google Static Maps requires a Google Maps API key in Location & Weather settings (or choose CARTO Voyager / OpenStreetMap)."
+				"Google Static Maps requires a Google Maps API key in Location & Weather settings (or choose OpenStreetMap / Esri)."
 			);
 		}
 		const params = new URLSearchParams({
@@ -309,7 +353,7 @@ export async function generateMapPng(
 	}
 
 	const layout = computeTileLayout(coords, zoom, width, height);
-	const scale = 2; // HiDPI 2x canvas for crisp retina map & pin rendering
+	const scale = 2; // HiDPI 2x canvas for crisp pin & attribution rendering
 	const canvas = document.createElement("canvas");
 	canvas.width = width * scale;
 	canvas.height = height * scale;
@@ -319,28 +363,23 @@ export async function generateMapPng(
 		throw new Error("Could not initialize 2D canvas context for map rendering.");
 	}
 
-	const isDark = settings.mapStyle === "dark-matter";
+	const isDark = effectiveStyle === "esri-dark" || effectiveStyle === "esri-satellite";
 	ctx.scale(scale, scale);
 	ctx.fillStyle = isDark ? "#1E293B" : "#E2E8F0";
 	ctx.fillRect(0, 0, width, height);
 
 	const tileHeaders: Record<string, string> = {
 		"User-Agent": PLUGIN_USER_AGENT,
-		Accept: "image/png,image/*;q=0.8",
+		Accept: "image/png,image/jpeg,image/*;q=0.8",
 	};
 
 	let loadedCount = 0;
 	const tilePromises = layout.tiles.map(async (tile) => {
-		const url = buildTileUrl(
-			settings.mapStyle as Exclude<MapStyle, "google">,
-			tile.z,
-			tile.x,
-			tile.y
-		);
+		const url = buildTileUrl(effectiveStyle, tile.z, tile.x, tile.y);
 		try {
 			const res = await binaryFetch(url, tileHeaders);
 			if (res.status >= 200 && res.status < 300 && res.arrayBuffer.byteLength > 0) {
-				const img = await decodePngTile(res.arrayBuffer);
+				const img = await decodeTileImage(res.arrayBuffer, res.contentType);
 				return { tile, img };
 			}
 		} catch {
@@ -366,7 +405,7 @@ export async function generateMapPng(
 	drawLocationPin(ctx, width / 2, height / 2);
 	drawAttributionBadge(
 		ctx,
-		getMapAttributionText(settings.mapStyle),
+		getMapAttributionText(effectiveStyle),
 		width,
 		height,
 		isDark
