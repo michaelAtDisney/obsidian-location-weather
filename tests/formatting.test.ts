@@ -92,7 +92,7 @@ describe("weather & template formatting", () => {
 			...DEFAULT_SETTINGS,
 			weatherDetailLevel: "compact",
 			temperatureUnit: "fahrenheit",
-			showWeatherIcons: true,
+			weatherIconStyle: "emoji",
 		});
 		expect(compact).toBe("🌤️ 68°F, Mainly clear");
 
@@ -101,7 +101,7 @@ describe("weather & template formatting", () => {
 			weatherDetailLevel: "standard",
 			temperatureUnit: "celsius",
 			windSpeedUnit: "kmh",
-			showWeatherIcons: false,
+			weatherIconStyle: "none",
 		});
 		expect(standardC).toBe("20°C (feels like 19°C), Mainly clear, 48% humidity, wind 11 km/h NW");
 
@@ -111,7 +111,7 @@ describe("weather & template formatting", () => {
 			temperatureUnit: "both",
 			windSpeedUnit: "mph",
 			precipitationUnit: "mm",
-			showWeatherIcons: true,
+			weatherIconStyle: "emoji",
 		});
 		expect(detailedBoth).toBe(
 			"🌤️ 68°F / 20°C (feels like 66°F / 19°C), Mainly clear, 48% humidity, wind 7 mph NW, clouds 18%, precip 0.0 mm"

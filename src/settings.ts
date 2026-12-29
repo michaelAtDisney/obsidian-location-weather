@@ -2,26 +2,35 @@ import { App, Notice, PluginSettingTab, Setting } from "obsidian";
 import {
 	SAMPLE_LOCATION,
 	SAMPLE_WEATHER,
+	getSampleMapEmbed,
+	getSampleWeatherIconEmbed,
 	renderOutput,
+	resolveWeatherIconStyle,
 } from "./formatting";
 import {
 	GeocodingProvider,
 	LOCATION_FORMATS,
 	LocationFormat,
 	LocationSourceMode,
+	MapImageSize,
 	MapLinkFormat,
+	MapStyle,
 	PrecipitationUnit,
 	TemperatureUnit,
 	WeatherDetailLevel,
+	WeatherIconStyle,
 	WindSpeedUnit,
 } from "./types";
+import { getWeatherIconDataUri, getWeatherIconKey } from "./weatherIcons";
 import type LocationWeatherPlugin from "./main";
 
 export class LocationWeatherSettingTab extends PluginSettingTab {
 	private plugin: LocationWeatherPlugin;
 	private previewLocationEl: HTMLElement | null = null;
 	private previewBothEl: HTMLElement | null = null;
-	private previewWeatherEl: HTMLElement | null = null;
+	private previewMapEl: HTMLElement | null = null;
+	private previewIconImgEl: HTMLImageElement | null = null;
+	private previewIconRowEl: HTMLElement | null = null;
 
 	constructor(app: App, plugin: LocationWeatherPlugin) {
 		super(app, plugin);
@@ -30,6 +39,9 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 
 	private updatePreview(): void {
 		const s = this.plugin.settings;
+		const sampleIconEmbed = getSampleWeatherIconEmbed(SAMPLE_WEATHER, s);
+		const sampleMapEmbed = getSampleMapEmbed(s);
+
 		if (this.previewLocationEl) {
 			this.previewLocationEl.setText(
 				renderOutput({
@@ -45,18 +57,35 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 					location: SAMPLE_LOCATION,
 					format: s.defaultLocationFormat,
 					weather: SAMPLE_WEATHER,
+					weatherIconEmbed: sampleIconEmbed,
 					settings: s,
 				})
 			);
 		}
-		if (this.previewWeatherEl) {
-			this.previewWeatherEl.setText(
+		if (this.previewMapEl) {
+			this.previewMapEl.setText(
 				renderOutput({
+					location: SAMPLE_LOCATION,
 					format: s.defaultLocationFormat,
 					weather: SAMPLE_WEATHER,
+					weatherIconEmbed: sampleIconEmbed,
+					mapEmbed: sampleMapEmbed,
 					settings: s,
 				})
 			);
+		}
+		if (this.previewIconRowEl && this.previewIconImgEl) {
+			const iconStyle = resolveWeatherIconStyle(s);
+			if (iconStyle === "image") {
+				this.previewIconRowEl.style.display = "flex";
+				const key = getWeatherIconKey(SAMPLE_WEATHER.weatherCode, SAMPLE_WEATHER.isDay);
+				this.previewIconImgEl.src = getWeatherIconDataUri(key);
+				const size = Math.max(16, Math.min(64, s.weatherIconSize || 24));
+				this.previewIconImgEl.width = size;
+				this.previewIconImgEl.height = size;
+			} else {
+				this.previewIconRowEl.style.display = "none";
+			}
 		}
 	}
 
@@ -80,20 +109,29 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 
 		this.previewLocationEl = addPreviewRow("Location:");
 		this.previewBothEl = addPreviewRow("Location + weather:");
-		this.previewWeatherEl = addPreviewRow("Weather only:");
+		this.previewMapEl = addPreviewRow("Location + weather + map:");
+
+		this.previewIconRowEl = previewCard.createDiv({ cls: "loc-weather-icon-preview-row" });
+		this.previewIconRowEl.createSpan({
+			cls: "loc-weather-preview-label",
+			text: "Sample SVG weather icon:",
+		});
+		this.previewIconImgEl = this.previewIconRowEl.createEl("img", {
+			cls: "loc-weather-icon-preview-img",
+			attr: { alt: "Sample weather icon" },
+		});
 		this.updatePreview();
 
 		// Usage hint banner
+		const trigger = this.plugin.settings.textCommandTrigger || "/loc";
 		const hintEl = containerEl.createDiv({ cls: "loc-weather-hint" });
 		hintEl.createEl("strong", { text: "Quick ways to insert: " });
 		hintEl.appendText(
 			`Press Cmd/Ctrl+Alt+L (location) or Cmd/Ctrl+Alt+Shift+L (location + weather), type `
 		);
-		hintEl.createEl("code", {
-			text: this.plugin.settings.textCommandTrigger || "/loc",
-		});
+		hintEl.createEl("code", { text: trigger });
 		hintEl.appendText(
-			` in any note (e.g. "${this.plugin.settings.textCommandTrigger || "/loc"} gps" or "${this.plugin.settings.textCommandTrigger || "/loc"} city +w"), or open the Command Palette. Hotkeys can be customized in Settings → Hotkeys.`
+			` in any note (e.g. "${trigger} gps", "${trigger} city +w", "${trigger} +m", or "${trigger} city +m +w"), or open the Command Palette.`
 		);
 
 		// --- Location Section ---
@@ -134,7 +172,7 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Map link format")
-			.setDesc("Optionally wrap the inserted location in a clickable Markdown map link.")
+			.setDesc("Optionally wrap the inserted location text in a clickable Markdown map link.")
 			.addDropdown((dropdown) =>
 				dropdown
 					.addOption("none", "Plain text (no link)")
@@ -201,10 +239,68 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 					})
 			);
 
-		if (this.plugin.settings.geocodingProvider === "google") {
+		new Setting(containerEl)
+			.setName("Address language")
+			.setDesc(
+				"Optional BCP-47 language code for resolved addresses (e.g. en, es, fr, ja). Leave blank for provider default."
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder("en")
+					.setValue(this.plugin.settings.geocodingLanguage)
+					.onChange(async (value) => {
+						this.plugin.settings.geocodingLanguage = value.trim();
+						this.plugin.clearCaches();
+						await this.plugin.saveSettings();
+					})
+			);
+
+		// --- Map Image Section ---
+		new Setting(containerEl).setName("Map image").setHeading();
+
+		new Setting(containerEl)
+			.setName("Include map image by default")
+			.setDesc(
+				"When enabled, inserting your location automatically generates a pinned PNG map, saves it to your vault, and embeds it in the note."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.includeMapByDefault)
+					.onChange(async (value) => {
+						this.plugin.settings.includeMapByDefault = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Map style")
+			.setDesc(
+				"Tile style used to render the pinned map image. CARTO and OpenStreetMap work free with no API key."
+			)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("voyager", "CARTO Voyager — Clean street map (Free)")
+					.addOption("positron", "CARTO Positron — Minimal light (Free)")
+					.addOption("dark-matter", "CARTO Dark Matter — Dark theme (Free)")
+					.addOption("osm", "OpenStreetMap Standard (Free)")
+					.addOption("google", "Google Static Maps (Requires API key)")
+					.setValue(this.plugin.settings.mapStyle)
+					.onChange(async (value) => {
+						this.plugin.settings.mapStyle = value as MapStyle;
+						await this.plugin.saveSettings();
+						this.display();
+					})
+			);
+
+		if (
+			this.plugin.settings.geocodingProvider === "google" ||
+			this.plugin.settings.mapStyle === "google"
+		) {
 			new Setting(containerEl)
-				.setName("Google Maps Geocoding API key")
-				.setDesc("Only needed when using the Google Maps Geocoding provider.")
+				.setName("Google Maps API key")
+				.setDesc(
+					"Used when Google Maps Geocoding or Google Static Maps is selected."
+				)
 				.addText((text) => {
 					text.inputEl.type = "password";
 					text
@@ -219,17 +315,60 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 		}
 
 		new Setting(containerEl)
-			.setName("Address language")
+			.setName("Map zoom level")
+			.setDesc("Higher values zoom in closer (12 = city, 15 = neighborhood/street, 17 = building).")
+			.addSlider((slider) =>
+				slider
+					.setLimits(10, 18, 1)
+					.setValue(this.plugin.settings.mapZoom)
+					.setDynamicTooltip()
+					.onChange(async (value) => {
+						this.plugin.settings.mapZoom = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Map image resolution")
+			.setDesc("Pixel dimensions of the saved map PNG (rendered at 2× retina quality).")
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("compact", "Compact (420 × 220)")
+					.addOption("standard", "Standard (600 × 320)")
+					.addOption("large", "Large (800 × 420)")
+					.setValue(this.plugin.settings.mapImageSize)
+					.onChange(async (value) => {
+						this.plugin.settings.mapImageSize = value as MapImageSize;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Map display width in note (px)")
+			.setDesc("Width hint added to the Obsidian image embed (e.g. ![[map.png|480]]).")
+			.addSlider((slider) =>
+				slider
+					.setLimits(240, 800, 20)
+					.setValue(this.plugin.settings.mapDisplayWidth)
+					.setDynamicTooltip()
+					.onChange(async (value) => {
+						this.plugin.settings.mapDisplayWidth = value;
+						await this.plugin.saveSettings();
+						this.updatePreview();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Map attachment folder")
 			.setDesc(
-				"Optional BCP-47 language code for resolved addresses (e.g. en, es, fr, ja). Leave blank for provider default."
+				"Optional vault folder for saved map PNGs (e.g. attachments/maps). Leave blank to use Obsidian's default attachment folder."
 			)
 			.addText((text) =>
 				text
-					.setPlaceholder("en")
-					.setValue(this.plugin.settings.geocodingLanguage)
+					.setPlaceholder("Use Obsidian default attachment folder")
+					.setValue(this.plugin.settings.mapAttachmentFolder)
 					.onChange(async (value) => {
-						this.plugin.settings.geocodingLanguage = value.trim();
-						this.plugin.clearCaches();
+						this.plugin.settings.mapAttachmentFolder = value.trim();
 						await this.plugin.saveSettings();
 					})
 			);
@@ -250,6 +389,57 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					})
 			);
+
+		new Setting(containerEl)
+			.setName("Weather icon style")
+			.setDesc(
+				"Choose inline emoji, crisp SVG weather icon images (saved once per condition into your vault and reused across notes), or no icon."
+			)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("emoji", "Emoji (☀️, ⛅, 🌧️)")
+					.addOption("image", "SVG icon image (saved & deduplicated in vault)")
+					.addOption("none", "None")
+					.setValue(resolveWeatherIconStyle(this.plugin.settings))
+					.onChange(async (value) => {
+						this.plugin.settings.weatherIconStyle = value as WeatherIconStyle;
+						await this.plugin.saveSettings();
+						this.display();
+					})
+			);
+
+		if (resolveWeatherIconStyle(this.plugin.settings) === "image") {
+			new Setting(containerEl)
+				.setName("Weather icon image size (px)")
+				.setDesc("Display width of the embedded SVG weather icon in notes.")
+				.addSlider((slider) =>
+					slider
+						.setLimits(16, 64, 4)
+						.setValue(this.plugin.settings.weatherIconSize)
+						.setDynamicTooltip()
+						.onChange(async (value) => {
+							this.plugin.settings.weatherIconSize = value;
+							await this.plugin.saveSettings();
+							this.updatePreview();
+						})
+				);
+
+			new Setting(containerEl)
+				.setName("Weather icon folder")
+				.setDesc(
+					"Vault folder where reusable SVG weather icons are stored (at most ~14 tiny files total)."
+				)
+				.addText((text) =>
+					text
+						.setPlaceholder("attachments/weather-icons")
+						.setValue(this.plugin.settings.weatherIconFolder)
+						.onChange(async (value) => {
+							this.plugin.settings.weatherIconFolder =
+								value.trim() || "attachments/weather-icons";
+							await this.plugin.saveSettings();
+						})
+				);
+		}
 
 		new Setting(containerEl)
 			.setName("Weather detail level")
@@ -312,19 +502,6 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 					})
 			);
 
-		new Setting(containerEl)
-			.setName("Show weather icons")
-			.setDesc("Include a weather emoji (e.g. ☀️, ⛅, 🌧️) before the weather summary.")
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.plugin.settings.showWeatherIcons)
-					.onChange(async (value) => {
-						this.plugin.settings.showWeatherIcons = value;
-						await this.plugin.saveSettings();
-						this.updatePreview();
-					})
-			);
-
 		// --- Text Command & Templates Section ---
 		new Setting(containerEl).setName("Text command & templates").setHeading();
 
@@ -360,7 +537,7 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Location-only template")
 			.setDesc(
-				"Tokens: {{location}}, {{lat}}, {{lon}}, {{coords}}, {{dms}}. Use \\n for a newline."
+				"Tokens: {{location}}, {{map_image}}, {{lat}}, {{lon}}, {{coords}}, {{dms}}. Use \\n for a newline. If a map is requested and {{map_image}} is omitted, it is appended on a new line."
 			)
 			.addText((text) =>
 				text
@@ -376,7 +553,7 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Location + weather template")
 			.setDesc(
-				"Tokens: {{location}}, {{weather}}, {{temp}}, {{feels_like}}, {{condition}}, {{icon}}, {{humidity}}, {{wind}}, {{lat}}, {{lon}}, {{coords}}, {{dms}}."
+				"Tokens: {{location}}, {{weather}}, {{weather_icon_image}}, {{map_image}}, {{temp}}, {{feels_like}}, {{condition}}, {{icon}}, {{humidity}}, {{wind}}, {{lat}}, {{lon}}, {{coords}}, {{dms}}."
 			)
 			.addText((text) =>
 				text
@@ -400,6 +577,21 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 						this.plugin.settings.weatherOnlyTemplate = value;
 						await this.plugin.saveSettings();
 						this.updatePreview();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Map-only template")
+			.setDesc(
+				"Template used for 'Insert map of current location' (e.g. {{map_image}} or {{map_image}}\\n*{{location}}*)."
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder("{{map_image}}")
+					.setValue(this.plugin.settings.mapOnlyTemplate)
+					.onChange(async (value) => {
+						this.plugin.settings.mapOnlyTemplate = value;
+						await this.plugin.saveSettings();
 					})
 			);
 

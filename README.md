@@ -1,8 +1,8 @@
 # Location & Weather for Obsidian
 
-Insert your current location (from a full resolved street address down to raw GPS coordinates) and optional current weather directly into any Obsidian note using **hotkeys**, an **inline text command**, or the **Command Palette**.
+Insert your current location (from a full resolved street address down to raw GPS coordinates), a **pinned map image**, and **optional current weather (with emoji or crisp SVG weather icon images)** directly into any Obsidian note using **hotkeys**, an **inline text command**, or the **Command Palette**.
 
-Works on **Desktop (macOS, Windows, Linux)** and **Mobile (iOS, Android)** with **zero API keys required** out of the box (powered by OpenStreetMap Nominatim + Open-Meteo, with automatic IP-geolocation fallback when desktop OS location services are unavailable).
+Works on **Desktop (macOS, Windows, Linux)** and **Mobile (iOS, Android)** with **zero API keys required** out of the box (powered by OpenStreetMap Nominatim, CARTO / OpenStreetMap map tiles, and Open-Meteo, with automatic IP-geolocation fallback when desktop OS location services are unavailable).
 
 ---
 
@@ -11,23 +11,27 @@ Works on **Desktop (macOS, Windows, Linux)** and **Mobile (iOS, Android)** with 
 ### 1. Three Ways to Insert
 
 - **Hotkeys** *(fully customizable in Settings → Hotkeys)*:
-  - `Cmd/Ctrl + Alt + L` — Insert current location (uses your default format & weather toggle)
+  - `Cmd/Ctrl + Alt + L` — Insert current location (uses your default format, weather toggle, and map toggle)
   - `Cmd/Ctrl + Alt + Shift + L` — Insert current location **with current weather**
-  - Every individual precision level can also be bound to its own hotkey!
+  - Every individual precision level and map command can also be bound to its own hotkey!
 - **Inline Text Command** *(type directly in any note)*:
   - Type `/loc` (or `/location`) anywhere at the start of a line or after a space to open an instant inline menu.
   - Filter right as you type:
     - `/loc` + `Enter` → Default format (Full address)
     - `/loc +w` or `/loc weather` → Location + current weather (or Weather only)
-    - `/loc city` → City & state / City & country
-    - `/loc gps` → GPS coordinates (DMS or Decimal)
-    - `/loc gps +w` → GPS coordinates + current weather
+    - `/loc +m` or `/loc map` → Location + pinned map image (or Map only)
+    - `/loc +m +w` → Location + current weather + pinned map image
+    - `/loc city +m` → City & state + pinned map image
+    - `/loc gps +m +w` → GPS coordinates + current weather + pinned map image
   - Trigger prefix is customizable in Settings (e.g., `/loc`, `@loc`, `:loc`).
 - **Command Palette** (`Cmd/Ctrl + P`):
   - `Location & Weather: Insert current location`
   - `Location & Weather: Insert current location with weather`
+  - `Location & Weather: Insert current location with map`
+  - `Location & Weather: Insert current location with map & weather`
   - `Location & Weather: Insert current location (choose format...)` *(interactive fuzzy picker)*
   - `Location & Weather: Insert current weather`
+  - `Location & Weather: Insert map of current location`
   - Dedicated commands for every location granularity level (`Full address` → `GPS coordinates (Decimal)`)
   - `Location & Weather: Clear location & weather cache`
 
@@ -44,16 +48,34 @@ Works on **Desktop (macOS, Windows, Linux)** and **Mobile (iOS, Android)** with 
 | **GPS coordinates (DMS)** | `37°25'19.2"N, 122°05'02.6"W` |
 | **GPS coordinates (Decimal)** | `37.42200, -122.08406` |
 
-Optional **Map Link** wrapping in Settings: wrap any location output in a clickable Markdown link to **Google Maps**, **OpenStreetMap**, **Apple Maps**, or a **`geo:` URI**.
+Optional **Map Link** wrapping in Settings: wrap any location text in a clickable Markdown link to **Google Maps**, **OpenStreetMap**, **Apple Maps**, or a **`geo:` URI**.
 
-### 3. Companion Current Weather
+### 3. Embedded Map Images (Saved Locally in Your Vault)
+
+- Renders a crisp 2× Retina PNG map centered on your exact coordinates with a red location pin and saves it directly into your Obsidian vault (respecting Obsidian's default attachment folder, or a custom folder you configure), embedding it cleanly via `![[location-map-...png|480]]` (or standard Markdown image links if Wikilinks are disabled).
+- Because the image is saved in your vault, your notes keep their maps **offline forever**.
+- **Free zero-key map styles**:
+  - **CARTO Voyager** *(default — clean modern street map)*
+  - **CARTO Positron** *(minimal light)*
+  - **CARTO Dark Matter** *(sleek dark theme)*
+  - **OpenStreetMap Standard**
+  - **Google Static Maps** *(optional, if you supply your own Google Maps API key)*
+- Configurable **zoom level** (`10`–`18`), **resolution** (`420×220`, `600×320`, `800×420`), and **display width in note**.
+
+### 4. Companion Current Weather & SVG Weather Icon Images
 
 Toggle weather on by default in Settings, or include it on demand via hotkey, Command Palette, or `/loc ... +w`:
 
-- **Compact**: `🌤️ 68°F, Mainly clear`
-- **Standard** *(default)*: `🌤️ 68°F (feels like 66°F), Mainly clear, 48% humidity, wind 7 mph NW`
-- **Detailed**: `🌤️ 68°F (feels like 66°F), Mainly clear, 48% humidity, wind 7 mph NW, clouds 18%, precip 0.00 in`
-- Configurable temperature (`°F`, `°C`, or both), wind speed (`mph`, `km/h`, `m/s`, `kn`), precipitation (`in`, `mm`), weather emoji toggle, and customizable output templates (`{{location}}`, `{{weather}}`, `{{temp}}`, `{{feels_like}}`, `{{condition}}`, `{{icon}}`, `{{humidity}}`, `{{wind}}`, `{{lat}}`, `{{lon}}`, `{{coords}}`, `{{dms}}`, plus `\n` for multi-line output).
+- **Weather Icon Styles**:
+  - **Emoji** *(default)*: `🌤️ 68°F, Mainly clear`
+  - **SVG icon image**: Embeds a crisp vector SVG weather icon (`![[weather-mainly-clear-day.svg|24]] 68°F, Mainly clear`). Icons are saved **once per weather condition** into your configured folder (default `attachments/weather-icons`, at most ~14 tiny files total) and reused across all notes.
+  - **None**: Text-only weather output.
+- **Detail Levels**:
+  - **Compact**: `68°F, Mainly clear`
+  - **Standard** *(default)*: `68°F (feels like 66°F), Mainly clear, 48% humidity, wind 7 mph NW`
+  - **Detailed**: `68°F (feels like 66°F), Mainly clear, 48% humidity, wind 7 mph NW, clouds 18%, precip 0.00 in`
+- Configurable temperature (`°F`, `°C`, or both), wind speed (`mph`, `km/h`, `m/s`, `kn`), precipitation (`in`, `mm`), and customizable output templates with tokens:
+  `{{location}}`, `{{weather}}`, `{{weather_icon_image}}`, `{{map_image}}`, `{{temp}}`, `{{feels_like}}`, `{{condition}}`, `{{icon}}`, `{{humidity}}`, `{{wind}}`, `{{lat}}`, `{{lon}}`, `{{coords}}`, `{{dms}}`, plus `\n` for multi-line output.
 
 ---
 

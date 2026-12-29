@@ -16,7 +16,7 @@ import type LocationWeatherPlugin from "./main";
 
 /**
  * Inline text command autocomplete (e.g. type `/loc`, `/location`, `/loc gps`,
- * `/loc city +w`, `/loc weather` directly in any Markdown note).
+ * `/loc city +w`, `/loc city +m`, `/loc +m +w`, `/loc weather`, `/loc map`).
  */
 export class LocationTextCommandSuggest extends EditorSuggest<InsertOption> {
 	private plugin: LocationWeatherPlugin;
@@ -63,10 +63,17 @@ export class LocationTextCommandSuggest extends EditorSuggest<InsertOption> {
 			text: option.title,
 		});
 
+		const badges = header.createDiv({ cls: "loc-weather-badges" });
 		if (option.includeWeather) {
-			header.createSpan({
+			badges.createSpan({
 				cls: "loc-weather-badge loc-weather-badge-weather",
 				text: option.mode === "weather-only" ? "Weather" : "+ Weather",
+			});
+		}
+		if (option.includeMap) {
+			badges.createSpan({
+				cls: "loc-weather-badge loc-weather-badge-map",
+				text: option.mode === "map-only" ? "Map" : "+ Map",
 			});
 		}
 
@@ -86,6 +93,7 @@ export class LocationTextCommandSuggest extends EditorSuggest<InsertOption> {
 			mode: option.mode,
 			format: option.format,
 			includeWeather: option.includeWeather,
+			includeMap: option.includeMap,
 			replaceRange: { from: start, to: end },
 		});
 	}

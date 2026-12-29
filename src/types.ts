@@ -108,6 +108,17 @@ export type MapLinkFormat =
 	| "apple-maps"
 	| "geo-uri";
 
+export type MapStyle =
+	| "voyager"
+	| "positron"
+	| "dark-matter"
+	| "osm"
+	| "google";
+
+export type MapImageSize = "compact" | "standard" | "large";
+
+export type WeatherIconStyle = "emoji" | "image" | "none";
+
 export type TemperatureUnit = "fahrenheit" | "celsius" | "both";
 export type WindSpeedUnit = "mph" | "kmh" | "ms" | "kn";
 export type PrecipitationUnit = "inch" | "mm";
@@ -124,13 +135,25 @@ export interface LocationWeatherSettings {
 	geocodingLanguage: string;
 	googleMapsApiKey: string;
 
+	// Map image settings
+	includeMapByDefault: boolean;
+	mapStyle: MapStyle;
+	mapZoom: number;
+	mapImageSize: MapImageSize;
+	mapDisplayWidth: number;
+	mapAttachmentFolder: string;
+
 	// Weather companion settings
 	includeWeatherByDefault: boolean;
 	weatherDetailLevel: WeatherDetailLevel;
 	temperatureUnit: TemperatureUnit;
 	windSpeedUnit: WindSpeedUnit;
 	precipitationUnit: PrecipitationUnit;
-	showWeatherIcons: boolean;
+	weatherIconStyle: WeatherIconStyle;
+	weatherIconSize: number;
+	weatherIconFolder: string;
+	/** @deprecated Kept for backwards-compatible migration to `weatherIconStyle`. */
+	showWeatherIcons?: boolean;
 
 	// Inline text command & templates
 	enableTextCommand: boolean;
@@ -138,6 +161,7 @@ export interface LocationWeatherSettings {
 	locationOnlyTemplate: string;
 	locationWithWeatherTemplate: string;
 	weatherOnlyTemplate: string;
+	mapOnlyTemplate: string;
 
 	// Caching & notices
 	cacheDurationSeconds: number;
@@ -154,18 +178,28 @@ export const DEFAULT_SETTINGS: LocationWeatherSettings = {
 	geocodingLanguage: "",
 	googleMapsApiKey: "",
 
+	includeMapByDefault: false,
+	mapStyle: "voyager",
+	mapZoom: 15,
+	mapImageSize: "standard",
+	mapDisplayWidth: 480,
+	mapAttachmentFolder: "",
+
 	includeWeatherByDefault: false,
 	weatherDetailLevel: "standard",
 	temperatureUnit: "fahrenheit",
 	windSpeedUnit: "mph",
 	precipitationUnit: "inch",
-	showWeatherIcons: true,
+	weatherIconStyle: "emoji",
+	weatherIconSize: 24,
+	weatherIconFolder: "attachments/weather-icons",
 
 	enableTextCommand: true,
 	textCommandTrigger: "/loc",
 	locationOnlyTemplate: "{{location}}",
 	locationWithWeatherTemplate: "{{location}} — {{weather}}",
 	weatherOnlyTemplate: "{{weather}}",
+	mapOnlyTemplate: "{{map_image}}",
 
 	cacheDurationSeconds: 60,
 	notifyOnIpFallback: true,

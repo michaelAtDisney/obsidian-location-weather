@@ -5,7 +5,7 @@ import { LocationWeatherSettings } from "./types";
 /**
  * Interactive fuzzy picker modal allowing the user to pick any location
  * precision level (from full address down to raw GPS coordinates), with or
- * without companion weather, or standalone weather.
+ * without companion weather and embedded map image.
  */
 export class LocationFormatPickerModal extends FuzzySuggestModal<InsertOption> {
 	private options: InsertOption[];
@@ -20,7 +20,7 @@ export class LocationFormatPickerModal extends FuzzySuggestModal<InsertOption> {
 		this.options = buildInsertOptions(settings);
 		this.onChoose = onChoose;
 		this.setPlaceholder(
-			"Choose location precision (e.g. full address, city, gps, or add 'weather')..."
+			"Choose format (e.g. full address, city, gps, + 'weather' or 'map')..."
 		);
 	}
 
@@ -40,10 +40,17 @@ export class LocationFormatPickerModal extends FuzzySuggestModal<InsertOption> {
 			cls: "loc-weather-suggestion-title",
 			text: option.title,
 		});
+		const badges = header.createDiv({ cls: "loc-weather-badges" });
 		if (option.includeWeather) {
-			header.createSpan({
+			badges.createSpan({
 				cls: "loc-weather-badge loc-weather-badge-weather",
 				text: option.mode === "weather-only" ? "Weather" : "+ Weather",
+			});
+		}
+		if (option.includeMap) {
+			badges.createSpan({
+				cls: "loc-weather-badge loc-weather-badge-map",
+				text: option.mode === "map-only" ? "Map" : "+ Map",
 			});
 		}
 		container.createDiv({

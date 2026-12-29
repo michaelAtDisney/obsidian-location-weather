@@ -33,17 +33,19 @@ describe("inline text command trigger parsing", () => {
 });
 
 describe("inline text command filtering", () => {
-	it("shows default full address first and includes full precision ladder + weather", () => {
+	it("shows default full address first and includes full precision ladder, weather, and map", () => {
 		const options = filterInsertOptions("", DEFAULT_SETTINGS);
 		expect(options[0].format).toBe("full-address");
 		expect(options[0].includeWeather).toBe(false);
-		expect(options[1].format).toBe("full-address");
-		expect(options[1].includeWeather).toBe(true);
+		expect(options[0].includeMap).toBe(false);
+		expect(options.some((o) => o.format === "full-address" && o.includeWeather)).toBe(true);
+		expect(options.some((o) => o.format === "full-address" && o.includeMap)).toBe(true);
 		expect(options.some((o) => o.format === "gps-decimal")).toBe(true);
 		expect(options.some((o) => o.mode === "weather-only")).toBe(true);
+		expect(options.some((o) => o.mode === "map-only")).toBe(true);
 	});
 
-	it("filters by precision keyword and +w companion weather modifier", () => {
+	it("filters by precision keyword with +w (weather) and +m (map) modifiers", () => {
 		const gpsWeather = filterInsertOptions("gps +w", DEFAULT_SETTINGS);
 		expect(gpsWeather.length).toBeGreaterThanOrEqual(2);
 		expect(gpsWeather.every((o) => o.includeWeather)).toBe(true);
@@ -54,5 +56,14 @@ describe("inline text command filtering", () => {
 		expect(cityWeather.every((o) => o.includeWeather)).toBe(true);
 		expect(cityWeather.some((o) => o.format === "city-region")).toBe(true);
 		expect(cityWeather.some((o) => o.format === "city-country")).toBe(true);
+
+		const gpsMapWeather = filterInsertOptions("gps +m +w", DEFAULT_SETTINGS);
+		expect(gpsMapWeather.length).toBeGreaterThanOrEqual(2);
+		expect(gpsMapWeather.every((o) => o.includeMap && o.includeWeather)).toBe(true);
+		expect(gpsMapWeather.some((o) => o.format === "gps-decimal")).toBe(true);
+
+		const mapOnly = filterInsertOptions("map", DEFAULT_SETTINGS);
+		expect(mapOnly.every((o) => o.includeMap)).toBe(true);
+		expect(mapOnly.some((o) => o.mode === "map-only")).toBe(true);
 	});
 });

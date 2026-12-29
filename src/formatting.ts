@@ -13,6 +13,7 @@ import {
 	WindSpeedUnit,
 } from "./types";
 import { describeWeatherCode } from "./weather";
+import { getWeatherIconFilename, getWeatherIconKey } from "./weatherIcons";
 
 export function getLocationFormatMeta(format: LocationFormat): LocationFormatMeta {
 	return (
@@ -277,12 +278,46 @@ export function formatPrecipitation(mm: number, unit: PrecipitationUnit): string
 	return `${mm.toFixed(1)} mm`;
 }
 
-export function formatWeather(
+export function resolveWeatherIconStyle(
+	settings: LocationWeatherSettings
+): "emoji" | "image" | "none" {
+	if (settings.weatherIconStyle) {
+		return settings.weatherIconStyle;
+	}
+	return settings.showWeatherIcons === false ? "none" : "emoji";
+}
+
+export function getSampleWeatherIconEmbed(
 	weather: CurrentWeather,
 	settings: LocationWeatherSettings
 ): string {
+	const key = getWeatherIconKey(weather.weatherCode, weather.isDay);
+	const filename = getWeatherIconFilename(key);
+	const size = Math.max(12, Math.round(settings.weatherIconSize || 24));
+	return `![[${filename}|${size}]]`;
+}
+
+export function getSampleMapEmbed(settings: LocationWeatherSettings): string {
+	const width = Math.max(160, Math.round(settings.mapDisplayWidth || 480));
+	return `![[location-map-20261229-132800-37.422_W122.084.png|${width}]]`;
+}
+
+export function formatWeather(
+	weather: CurrentWeather,
+	settings: LocationWeatherSettings,
+	weatherIconEmbed?: string
+): string {
 	const { label, icon } = describeWeatherCode(weather.weatherCode, weather.isDay);
-	const prefix = settings.showWeatherIcons ? `${icon} ` : "";
+	const iconStyle = resolveWeatherIconStyle(settings);
+
+	let prefix = "";
+	if (iconStyle === "emoji") {
+		prefix = `${icon} `;
+	} else if (iconStyle === "image") {
+		const embed = weatherIconEmbed || getSampleWeatherIconEmbed(weather, settings);
+		prefix = `${embed} `;
+	}
+
 	const temp = formatTemperature(weather.temperatureC, settings.temperatureUnit);
 	const feelsLike = formatTemperature(
 		weather.apparentTemperatureC,
@@ -312,7 +347,14 @@ export interface RenderOutputInput {
 	location?: ResolvedLocation;
 	format: LocationFormat;
 	weather?: CurrentWeather;
+	mapEmbed?: string;
+	weatherIconEmbed?: string;
 	settings: LocationWeatherSettings;
+}
+
+export function templateUsesToken(template: string, tokenName: string): boolean {
+	const regex = new RegExp(`\\{\\{\\s*${tokenName}\\s*\\}\\}`);
+	return regex.test(template);
 }
 
 function applyTemplate(template: string, tokens: Record<string, string>): string {
@@ -323,10 +365,12 @@ function applyTemplate(template: string, tokens: Record<string, string>): string
 }
 
 export function renderOutput(input: RenderOutputInput): string {
-	const { location, format, weather, settings } = input;
+	const { location, format, weather, mapEmbed, weatherIconEmbed, settings } = input;
 	const tokens: Record<string, string> = {
 		location: "",
 		weather: "",
+		weather_icon_image: "",
+		map_image: mapEmbed ?? "",
 		temp: "",
 		feels_like: "",
 		condition: "",
@@ -350,7 +394,10 @@ export function renderOutput(input: RenderOutputInput): string {
 
 	if (weather) {
 		const { label, icon } = describeWeatherCode(weather.weatherCode, weather.isDay);
-		tokens.weather = formatWeather(weather, settings);
+		const resolvedIconEmbed =
+			weatherIconEmbed ?? getSampleWeatherIconEmbed(weather, settings);
+		tokens.weather = formatWeather(weather, settings, resolvedIconEmbed);
+		tokens.weather_icon_image = resolvedIconEmbed;
 		tokens.temp = formatTemperature(weather.temperatureC, settings.temperatureUnit);
 		tokens.feels_like = formatTemperature(
 			weather.apparentTemperatureC,
@@ -362,16 +409,22 @@ export function renderOutput(input: RenderOutputInput): string {
 		tokens.wind = `${formatWindSpeed(weather.windSpeedKmh, settings.windSpeedUnit)} ${degreesToCompass(weather.windDirectionDeg)}`;
 	}
 
-	if (location && weather) {
-		return applyTemplate(
-			settings.locationWithWeatherTemplate || "{{location}} — {{weather}}",
-			tokens
-		);
+	let template: string;
+	if (!location && !weather && mapEmbed) {
+		template = settings.mapOnlyTemplate || "{{map_image}}";
+	} else if (location && weather) {
+		template = settings.locationWithWeatherTemplate || "{{location}} — {{weather}}";
+	} else if (weather && !location) {
+		template = settings.weatherOnlyTemplate || "{{weather}}";
+	} else {
+		template = settings.locationOnlyTemplate || "{{location}}";
 	}
-	if (weather && !location) {
-		return applyTemplate(settings.weatherOnlyTemplate || "{{weather}}", tokens);
+
+	let rendered = applyTemplate(template, tokens);
+	if (mapEmbed && !templateUsesToken(template, "map_image")) {
+		rendered = rendered ? `${rendered}\n${mapEmbed}` : mapEmbed;
 	}
-	return applyTemplate(settings.locationOnlyTemplate || "{{location}}", tokens);
+	return rendered;
 }
 
 /**

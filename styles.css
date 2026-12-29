@@ -26,6 +26,13 @@
 	text-overflow: ellipsis;
 }
 
+.loc-weather-badges {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
 .loc-weather-badge {
 	font-size: var(--font-ui-smaller);
 	padding: 1px 6px;
@@ -37,6 +44,28 @@
 .loc-weather-badge-weather {
 	background-color: var(--interactive-accent);
 	color: var(--text-on-accent);
+}
+
+.loc-weather-badge-map {
+	background-color: var(--color-green);
+	color: #ffffff;
+}
+
+/* Inline weather SVG icons & embedded location maps inside notes */
+.internal-embed.image-embed[src*="weather-"][src$=".svg"] {
+	display: inline-block;
+	vertical-align: middle;
+	margin: 0 2px;
+}
+
+.internal-embed.image-embed[src*="weather-"][src$=".svg"] img {
+	vertical-align: middle;
+	display: inline-block;
+}
+
+.internal-embed.image-embed[src*="location-map-"][src$=".png"] img {
+	border-radius: var(--radius-m);
+	border: 1px solid var(--background-modifier-border);
 }
 
 /* Settings live preview card & usage hint */
@@ -79,6 +108,18 @@
 	font-size: var(--font-ui-small);
 	white-space: pre-wrap;
 	word-break: break-word;
+}
+
+.loc-weather-icon-preview-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-top: 4px;
+}
+
+.loc-weather-icon-preview-img {
+	display: inline-block;
+	vertical-align: middle;
 }
 
 .loc-weather-hint {
