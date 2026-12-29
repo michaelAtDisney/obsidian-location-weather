@@ -302,6 +302,11 @@ export function getSampleMapEmbed(settings: LocationWeatherSettings): string {
 	return `![[location-map-20261229-132800-37.422_W122.084.png|${width}]]`;
 }
 
+export function getSampleBannerEmbed(settings: LocationWeatherSettings): string {
+	const width = Math.max(240, Math.round(settings.bannerDisplayWidth || 560));
+	return `![[location-banner-20261229-134500.png|${width}]]`;
+}
+
 export function formatWeather(
 	weather: CurrentWeather,
 	settings: LocationWeatherSettings,
@@ -348,6 +353,7 @@ export interface RenderOutputInput {
 	format: LocationFormat;
 	weather?: CurrentWeather;
 	mapEmbed?: string;
+	bannerEmbed?: string;
 	weatherIconEmbed?: string;
 	settings: LocationWeatherSettings;
 }
@@ -365,12 +371,21 @@ function applyTemplate(template: string, tokens: Record<string, string>): string
 }
 
 export function renderOutput(input: RenderOutputInput): string {
-	const { location, format, weather, mapEmbed, weatherIconEmbed, settings } = input;
+	const {
+		location,
+		format,
+		weather,
+		mapEmbed,
+		bannerEmbed,
+		weatherIconEmbed,
+		settings,
+	} = input;
 	const tokens: Record<string, string> = {
 		location: "",
 		weather: "",
 		weather_icon_image: "",
 		map_image: mapEmbed ?? "",
+		banner_image: bannerEmbed ?? "",
 		temp: "",
 		feels_like: "",
 		condition: "",
@@ -410,7 +425,9 @@ export function renderOutput(input: RenderOutputInput): string {
 	}
 
 	let template: string;
-	if (!location && !weather && mapEmbed) {
+	if (!location && !weather && bannerEmbed) {
+		template = settings.bannerOnlyTemplate || "{{banner_image}}";
+	} else if (!location && !weather && mapEmbed) {
 		template = settings.mapOnlyTemplate || "{{map_image}}";
 	} else if (location && weather) {
 		template = settings.locationWithWeatherTemplate || "{{location}} — {{weather}}";
@@ -421,6 +438,9 @@ export function renderOutput(input: RenderOutputInput): string {
 	}
 
 	let rendered = applyTemplate(template, tokens);
+	if (bannerEmbed && !templateUsesToken(template, "banner_image")) {
+		rendered = rendered ? `${bannerEmbed}\n${rendered}` : bannerEmbed;
+	}
 	if (mapEmbed && !templateUsesToken(template, "map_image")) {
 		rendered = rendered ? `${rendered}\n${mapEmbed}` : mapEmbed;
 	}

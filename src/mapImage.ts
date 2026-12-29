@@ -292,7 +292,7 @@ function drawAttributionBadge(
 	ctx.restore();
 }
 
-async function canvasToPngArrayBuffer(canvas: HTMLCanvasElement): Promise<ArrayBuffer> {
+export async function canvasToPngArrayBuffer(canvas: HTMLCanvasElement): Promise<ArrayBuffer> {
 	if (typeof canvas.toBlob === "function") {
 		const blob = await new Promise<Blob | null>((resolve) =>
 			canvas.toBlob((b) => resolve(b), "image/png")
@@ -414,7 +414,7 @@ export async function generateMapPng(
 	return await canvasToPngArrayBuffer(canvas);
 }
 
-async function ensureFolderExists(app: App, folderPath: string): Promise<void> {
+export async function ensureFolderExists(app: App, folderPath: string): Promise<void> {
 	const normalized = normalizePath(folderPath).replace(/^\/+|\/+$/g, "");
 	if (!normalized) return;
 
@@ -460,7 +460,7 @@ export function buildMapFilename(coords: Coordinates, date: Date = new Date()): 
 	return `location-map-${stamp}-${latTag}_${lonTag}.png`;
 }
 
-async function findAvailableFilePath(
+export async function findAvailableFilePath(
 	app: App,
 	folder: string,
 	filename: string

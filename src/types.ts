@@ -121,6 +121,15 @@ export type MapImageSize = "compact" | "standard" | "large";
 
 export type WeatherIconStyle = "emoji" | "image" | "none";
 
+export type BannerTheme = "auto" | "dark" | "light" | "editorial";
+
+export type BannerDateFormat =
+	| "locale"
+	| "iso"
+	| "long-12h"
+	| "short-24h"
+	| "date-only";
+
 export type TemperatureUnit = "fahrenheit" | "celsius" | "both";
 export type WindSpeedUnit = "mph" | "kmh" | "ms" | "kn";
 export type PrecipitationUnit = "inch" | "mm";
@@ -145,6 +154,14 @@ export interface LocationWeatherSettings {
 	mapDisplayWidth: number;
 	mapAttachmentFolder: string;
 
+	// Graphics banner settings
+	includeBannerByDefault: boolean;
+	bannerTheme: BannerTheme;
+	bannerDateFormat: BannerDateFormat;
+	bannerDisplayWidth: number;
+	bannerIncludeMiniMap: boolean;
+	bannerAttachmentFolder: string;
+
 	// Weather companion settings
 	includeWeatherByDefault: boolean;
 	weatherDetailLevel: WeatherDetailLevel;
@@ -164,6 +181,7 @@ export interface LocationWeatherSettings {
 	locationWithWeatherTemplate: string;
 	weatherOnlyTemplate: string;
 	mapOnlyTemplate: string;
+	bannerOnlyTemplate: string;
 
 	// Caching & notices
 	cacheDurationSeconds: number;
@@ -187,6 +205,13 @@ export const DEFAULT_SETTINGS: LocationWeatherSettings = {
 	mapDisplayWidth: 480,
 	mapAttachmentFolder: "",
 
+	includeBannerByDefault: false,
+	bannerTheme: "auto",
+	bannerDateFormat: "locale",
+	bannerDisplayWidth: 560,
+	bannerIncludeMiniMap: false,
+	bannerAttachmentFolder: "",
+
 	includeWeatherByDefault: false,
 	weatherDetailLevel: "standard",
 	temperatureUnit: "fahrenheit",
@@ -202,6 +227,7 @@ export const DEFAULT_SETTINGS: LocationWeatherSettings = {
 	locationWithWeatherTemplate: "{{location}} — {{weather}}",
 	weatherOnlyTemplate: "{{weather}}",
 	mapOnlyTemplate: "{{map_image}}",
+	bannerOnlyTemplate: "{{banner_image}}",
 
 	cacheDurationSeconds: 60,
 	notifyOnIpFallback: true,

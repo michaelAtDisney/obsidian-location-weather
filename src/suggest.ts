@@ -64,7 +64,13 @@ export class LocationTextCommandSuggest extends EditorSuggest<InsertOption> {
 		});
 
 		const badges = header.createDiv({ cls: "loc-weather-badges" });
-		if (option.includeWeather) {
+		if (option.includeBanner) {
+			badges.createSpan({
+				cls: "loc-weather-badge loc-weather-badge-banner",
+				text: "Banner",
+			});
+		}
+		if (option.includeWeather && option.mode !== "banner-only") {
 			badges.createSpan({
 				cls: "loc-weather-badge loc-weather-badge-weather",
 				text: option.mode === "weather-only" ? "Weather" : "+ Weather",
@@ -94,6 +100,7 @@ export class LocationTextCommandSuggest extends EditorSuggest<InsertOption> {
 			format: option.format,
 			includeWeather: option.includeWeather,
 			includeMap: option.includeMap,
+			includeBanner: option.includeBanner,
 			replaceRange: { from: start, to: end },
 		});
 	}

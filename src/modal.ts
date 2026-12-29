@@ -20,7 +20,7 @@ export class LocationFormatPickerModal extends FuzzySuggestModal<InsertOption> {
 		this.options = buildInsertOptions(settings);
 		this.onChoose = onChoose;
 		this.setPlaceholder(
-			"Choose format (e.g. full address, city, gps, + 'weather' or 'map')..."
+			"Choose format (e.g. full address, city, gps, + 'weather', 'map', or 'banner')..."
 		);
 	}
 
@@ -41,7 +41,13 @@ export class LocationFormatPickerModal extends FuzzySuggestModal<InsertOption> {
 			text: option.title,
 		});
 		const badges = header.createDiv({ cls: "loc-weather-badges" });
-		if (option.includeWeather) {
+		if (option.includeBanner) {
+			badges.createSpan({
+				cls: "loc-weather-badge loc-weather-badge-banner",
+				text: "Banner",
+			});
+		}
+		if (option.includeWeather && option.mode !== "banner-only") {
 			badges.createSpan({
 				cls: "loc-weather-badge loc-weather-badge-weather",
 				text: option.mode === "weather-only" ? "Weather" : "+ Weather",

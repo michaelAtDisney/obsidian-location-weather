@@ -65,5 +65,14 @@ describe("inline text command filtering", () => {
 		const mapOnly = filterInsertOptions("map", DEFAULT_SETTINGS);
 		expect(mapOnly.every((o) => o.includeMap)).toBe(true);
 		expect(mapOnly.some((o) => o.mode === "map-only")).toBe(true);
+
+		const banners = filterInsertOptions("banner", DEFAULT_SETTINGS);
+		expect(banners.length).toBeGreaterThanOrEqual(1);
+		expect(banners.every((o) => o.includeBanner)).toBe(true);
+
+		const cityBanner = filterInsertOptions("city +b", DEFAULT_SETTINGS);
+		expect(cityBanner.length).toBeGreaterThanOrEqual(2);
+		expect(cityBanner.every((o) => o.includeBanner)).toBe(true);
+		expect(cityBanner.some((o) => o.format === "city-region")).toBe(true);
 	});
 });

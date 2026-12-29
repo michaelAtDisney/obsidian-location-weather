@@ -152,5 +152,46 @@ describe("SVG weather icons & image embeds", () => {
 			settings: DEFAULT_SETTINGS,
 		});
 		expect(mapOnly).toBe(mapEmbed);
+
+		const bannerEmbed = "![[location-banner-20261229-134500.png|560]]";
+		const bannerOnly = renderOutput({
+			format: "full-address",
+			bannerEmbed,
+			settings: DEFAULT_SETTINGS,
+		});
+		expect(bannerOnly).toBe(bannerEmbed);
+
+		const bannerPlusMap = renderOutput({
+			format: "full-address",
+			bannerEmbed,
+			mapEmbed,
+			settings: DEFAULT_SETTINGS,
+		});
+		expect(bannerPlusMap).toBe(`${bannerEmbed}\n${mapEmbed}`);
+	});
+});
+
+describe("graphics banner helpers", () => {
+	it("formats all 5 banner date/time styles cleanly", async () => {
+		const { formatBannerDateTime, buildBannerFilename, resolveBannerPalette } = await import(
+			"../src/bannerImage"
+		);
+		const d = new Date(2026, 11, 29, 13, 45, 9);
+
+		expect(formatBannerDateTime(d, "locale")).toBe("Tue, Dec 29, 2026  •  1:45 PM");
+		expect(formatBannerDateTime(d, "iso")).toBe("2026-12-29  •  13:45");
+		expect(formatBannerDateTime(d, "long-12h")).toBe("December 29, 2026  •  1:45 PM");
+		expect(formatBannerDateTime(d, "short-24h")).toBe("Dec 29, 2026  •  13:45");
+		expect(formatBannerDateTime(d, "date-only")).toBe("Tue, Dec 29, 2026");
+
+		expect(buildBannerFilename(d)).toBe("location-banner-20261229-134509.png");
+
+		const light = resolveBannerPalette("light", SAMPLE_WEATHER);
+		expect(light.isLight).toBe(true);
+		const editorial = resolveBannerPalette("editorial", SAMPLE_WEATHER);
+		expect(editorial.isLight).toBe(true);
+		const autoNight = resolveBannerPalette("auto", { ...SAMPLE_WEATHER, weatherCode: 0, isDay: false });
+		expect(autoNight.isLight).toBe(false);
+		expect(autoNight.bgStops[0]).toBe("#090D1F");
 	});
 });

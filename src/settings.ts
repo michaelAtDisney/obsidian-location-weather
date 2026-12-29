@@ -1,4 +1,5 @@
 import { App, Notice, PluginSettingTab, Setting } from "obsidian";
+import { renderBannerDataUrl } from "./bannerImage";
 import {
 	SAMPLE_LOCATION,
 	SAMPLE_WEATHER,
@@ -8,6 +9,8 @@ import {
 	resolveWeatherIconStyle,
 } from "./formatting";
 import {
+	BannerDateFormat,
+	BannerTheme,
 	GeocodingProvider,
 	LOCATION_FORMATS,
 	LocationFormat,
@@ -31,6 +34,8 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 	private previewMapEl: HTMLElement | null = null;
 	private previewIconImgEl: HTMLImageElement | null = null;
 	private previewIconRowEl: HTMLElement | null = null;
+	private previewBannerImgEl: HTMLImageElement | null = null;
+	private bannerPreviewSeq = 0;
 
 	constructor(app: App, plugin: LocationWeatherPlugin) {
 		super(app, plugin);
@@ -87,6 +92,27 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 				this.previewIconRowEl.style.display = "none";
 			}
 		}
+
+		// Render live visual graphics banner preview directly on an offscreen canvas
+		if (this.previewBannerImgEl) {
+			const seq = ++this.bannerPreviewSeq;
+			const targetImg = this.previewBannerImgEl;
+			void renderBannerDataUrl({
+				location: SAMPLE_LOCATION,
+				format: s.defaultLocationFormat,
+				weather: SAMPLE_WEATHER,
+				settings: s,
+				date: new Date(),
+			})
+				.then((dataUrl) => {
+					if (seq === this.bannerPreviewSeq) {
+						targetImg.src = dataUrl;
+					}
+				})
+				.catch(() => {
+					// Ignore preview errors in non-canvas environments
+				});
+		}
 	}
 
 	display(): void {
@@ -120,6 +146,17 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 			cls: "loc-weather-icon-preview-img",
 			attr: { alt: "Sample weather icon" },
 		});
+
+		const bannerRow = previewCard.createDiv({ cls: "loc-weather-preview-row" });
+		bannerRow.createSpan({
+			cls: "loc-weather-preview-label",
+			text: "Graphics banner preview:",
+		});
+		this.previewBannerImgEl = bannerRow.createEl("img", {
+			cls: "loc-weather-banner-preview-img",
+			attr: { alt: "Live graphics banner preview" },
+		});
+
 		this.updatePreview();
 
 		// Usage hint banner
@@ -131,7 +168,7 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 		);
 		hintEl.createEl("code", { text: trigger });
 		hintEl.appendText(
-			` in any note (e.g. "${trigger} gps", "${trigger} city +w", "${trigger} +m", or "${trigger} city +m +w"), or open the Command Palette.`
+			` in any note (e.g. "${trigger} banner", "${trigger} city +w", "${trigger} +m", or "${trigger} gps +m +w"), or open the Command Palette.`
 		);
 
 		// --- Location Section ---
@@ -251,6 +288,103 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.geocodingLanguage = value.trim();
 						this.plugin.clearCaches();
+						await this.plugin.saveSettings();
+					})
+			);
+
+		// --- Graphics Banner Section ---
+		new Setting(containerEl).setName("Graphics banner (weather, location & date/time)").setHeading();
+
+		new Setting(containerEl)
+			.setName("Banner theme")
+			.setDesc(
+				"Visual color palette for the weather/location/date-time graphics banner. Auto adapts to live weather conditions and time of day."
+			)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("auto", "Auto (matches weather & day/night)")
+					.addOption("dark", "Dark Slate")
+					.addOption("light", "Light Clean")
+					.addOption("editorial", "Warm Editorial")
+					.setValue(this.plugin.settings.bannerTheme)
+					.onChange(async (value) => {
+						this.plugin.settings.bannerTheme = value as BannerTheme;
+						await this.plugin.saveSettings();
+						this.updatePreview();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Banner date & time format")
+			.setDesc("How the date and time stamp appears at the top of the graphics banner.")
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("locale", "Weekday, Mon DD, YYYY • 1:45 PM")
+					.addOption("iso", "YYYY-MM-DD • 13:45 (ISO)")
+					.addOption("long-12h", "Month DD, YYYY • 1:45 PM")
+					.addOption("short-24h", "Mon DD, YYYY • 13:45")
+					.addOption("date-only", "Weekday, Mon DD, YYYY (date only)")
+					.setValue(this.plugin.settings.bannerDateFormat)
+					.onChange(async (value) => {
+						this.plugin.settings.bannerDateFormat = value as BannerDateFormat;
+						await this.plugin.saveSettings();
+						this.updatePreview();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Include mini map inside banner")
+			.setDesc(
+				"Embed a compact pinned map thumbnail on the right edge of the graphics banner."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.bannerIncludeMiniMap)
+					.onChange(async (value) => {
+						this.plugin.settings.bannerIncludeMiniMap = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Banner display width in note (px)")
+			.setDesc("Width hint added to the embedded banner PNG (e.g. ![[location-banner-....png|560]]).")
+			.addSlider((slider) =>
+				slider
+					.setLimits(360, 800, 20)
+					.setValue(this.plugin.settings.bannerDisplayWidth)
+					.setDynamicTooltip()
+					.onChange(async (value) => {
+						this.plugin.settings.bannerDisplayWidth = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Include graphics banner by default")
+			.setDesc(
+				"When enabled, inserting your location via hotkey or default command also includes the weather/location/date-time graphics banner."
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.includeBannerByDefault)
+					.onChange(async (value) => {
+						this.plugin.settings.includeBannerByDefault = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Banner attachment folder")
+			.setDesc(
+				"Optional vault folder for saved banner PNGs. Leave blank to reuse the map attachment folder or Obsidian's default attachment folder."
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder("Use default attachment folder")
+					.setValue(this.plugin.settings.bannerAttachmentFolder)
+					.onChange(async (value) => {
+						this.plugin.settings.bannerAttachmentFolder = value.trim();
 						await this.plugin.saveSettings();
 					})
 			);
@@ -539,7 +673,7 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Location-only template")
 			.setDesc(
-				"Tokens: {{location}}, {{map_image}}, {{lat}}, {{lon}}, {{coords}}, {{dms}}. Use \\n for a newline. If a map is requested and {{map_image}} is omitted, it is appended on a new line."
+				"Tokens: {{location}}, {{banner_image}}, {{map_image}}, {{lat}}, {{lon}}, {{coords}}, {{dms}}. Use \\n for a newline."
 			)
 			.addText((text) =>
 				text
@@ -555,7 +689,7 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Location + weather template")
 			.setDesc(
-				"Tokens: {{location}}, {{weather}}, {{weather_icon_image}}, {{map_image}}, {{temp}}, {{feels_like}}, {{condition}}, {{icon}}, {{humidity}}, {{wind}}, {{lat}}, {{lon}}, {{coords}}, {{dms}}."
+				"Tokens: {{location}}, {{weather}}, {{weather_icon_image}}, {{banner_image}}, {{map_image}}, {{temp}}, {{feels_like}}, {{condition}}, {{icon}}, {{humidity}}, {{wind}}, {{lat}}, {{lon}}, {{coords}}, {{dms}}."
 			)
 			.addText((text) =>
 				text
@@ -593,6 +727,21 @@ export class LocationWeatherSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.mapOnlyTemplate)
 					.onChange(async (value) => {
 						this.plugin.settings.mapOnlyTemplate = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
+			.setName("Banner-only template")
+			.setDesc(
+				"Template used for 'Insert location & weather banner' (e.g. {{banner_image}})."
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder("{{banner_image}}")
+					.setValue(this.plugin.settings.bannerOnlyTemplate)
+					.onChange(async (value) => {
+						this.plugin.settings.bannerOnlyTemplate = value;
 						await this.plugin.saveSettings();
 					})
 			);

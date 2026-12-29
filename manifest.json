@@ -1,9 +1,9 @@
 {
 	"id": "obsidian-location-weather",
 	"name": "Location & Weather",
-	"version": "1.1.1",
+	"version": "1.0.0",
 	"minAppVersion": "1.4.0",
-	"description": "Insert your current location (from resolved address down to GPS coordinates), pinned map images, and current weather with SVG icons via hotkeys, inline text commands, or the command palette.",
-	"author": "Location & Weather Contributors",
+	"description": "Insert your current location (from resolved address down to GPS coordinates), pinned map images, current weather with SVG icons, and weather/location/date-time graphics banners via hotkeys, inline text commands, or the command palette.",
+	"author": "Michael Wallick",
 	"isDesktopOnly": false
 }

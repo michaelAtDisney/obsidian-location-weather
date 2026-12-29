@@ -1,4 +1,5 @@
 import { Editor, EditorPosition, Notice, Plugin } from "obsidian";
+import { createBannerEmbed } from "./bannerImage";
 import {
 	getLocationFormatMeta,
 	renderOutput,
@@ -19,10 +20,11 @@ import {
 import { WeatherService } from "./weather";
 
 export interface InsertRequest {
-	mode: "location" | "weather-only" | "map-only";
+	mode: "location" | "weather-only" | "map-only" | "banner-only";
 	format: LocationFormat;
 	includeWeather: boolean;
 	includeMap?: boolean;
+	includeBanner?: boolean;
 	replaceRange?: { from: EditorPosition; to: EditorPosition };
 	forceRefresh?: boolean;
 }
@@ -60,6 +62,7 @@ export default class LocationWeatherPlugin extends Plugin {
 					format: this.settings.defaultLocationFormat,
 					includeWeather: this.settings.includeWeatherByDefault,
 					includeMap: this.settings.includeMapByDefault,
+					includeBanner: this.settings.includeBannerByDefault,
 				});
 			},
 		});
@@ -74,6 +77,35 @@ export default class LocationWeatherPlugin extends Plugin {
 					format: this.settings.defaultLocationFormat,
 					includeWeather: true,
 					includeMap: this.settings.includeMapByDefault,
+					includeBanner: this.settings.includeBannerByDefault,
+				});
+			},
+		});
+
+		this.addCommand({
+			id: "insert-location-weather-banner",
+			name: "Insert location & weather banner",
+			editorCallback: (editor: Editor) => {
+				void this.insertIntoEditor(editor, {
+					mode: "banner-only",
+					format: this.settings.defaultLocationFormat,
+					includeWeather: true,
+					includeMap: false,
+					includeBanner: true,
+				});
+			},
+		});
+
+		this.addCommand({
+			id: "insert-location-weather-banner-with-map",
+			name: "Insert location & weather banner with map",
+			editorCallback: (editor: Editor) => {
+				void this.insertIntoEditor(editor, {
+					mode: "banner-only",
+					format: this.settings.defaultLocationFormat,
+					includeWeather: true,
+					includeMap: true,
+					includeBanner: true,
 				});
 			},
 		});
@@ -87,6 +119,7 @@ export default class LocationWeatherPlugin extends Plugin {
 					format: this.settings.defaultLocationFormat,
 					includeWeather: this.settings.includeWeatherByDefault,
 					includeMap: true,
+					includeBanner: this.settings.includeBannerByDefault,
 				});
 			},
 		});
@@ -100,6 +133,7 @@ export default class LocationWeatherPlugin extends Plugin {
 					format: this.settings.defaultLocationFormat,
 					includeWeather: true,
 					includeMap: true,
+					includeBanner: this.settings.includeBannerByDefault,
 				});
 			},
 		});
@@ -114,6 +148,7 @@ export default class LocationWeatherPlugin extends Plugin {
 						format: option.format,
 						includeWeather: option.includeWeather,
 						includeMap: option.includeMap,
+						includeBanner: option.includeBanner,
 					});
 				}).open();
 			},
@@ -128,6 +163,7 @@ export default class LocationWeatherPlugin extends Plugin {
 					format: "gps-decimal",
 					includeWeather: true,
 					includeMap: false,
+					includeBanner: false,
 				});
 			},
 		});
@@ -141,6 +177,7 @@ export default class LocationWeatherPlugin extends Plugin {
 					format: this.settings.defaultLocationFormat,
 					includeWeather: false,
 					includeMap: true,
+					includeBanner: false,
 				});
 			},
 		});
@@ -156,6 +193,7 @@ export default class LocationWeatherPlugin extends Plugin {
 						format: fmt.id,
 						includeWeather: this.settings.includeWeatherByDefault,
 						includeMap: this.settings.includeMapByDefault,
+						includeBanner: this.settings.includeBannerByDefault,
 					});
 				},
 			});
@@ -187,7 +225,7 @@ export default class LocationWeatherPlugin extends Plugin {
 		const loaded = (await this.loadData()) as Partial<LocationWeatherSettings> | null;
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
 
-		// Backwards-compatible migration from v1.0.0 boolean `showWeatherIcons`
+		// Backwards-compatible migration from boolean `showWeatherIcons`
 		if (loaded && loaded.weatherIconStyle === undefined && loaded.showWeatherIcons === false) {
 			this.settings.weatherIconStyle = "none";
 		}
@@ -201,6 +239,9 @@ export default class LocationWeatherPlugin extends Plugin {
 	}
 
 	private getActiveTemplate(req: InsertRequest): string {
+		if (req.mode === "banner-only") {
+			return this.settings.bannerOnlyTemplate || "{{banner_image}}";
+		}
 		if (req.mode === "map-only") {
 			return this.settings.mapOnlyTemplate || "{{map_image}}";
 		}
@@ -213,13 +254,18 @@ export default class LocationWeatherPlugin extends Plugin {
 	}
 
 	/**
-	 * Fetches location (and optionally companion weather, SVG weather icon, and
-	 * pinned map image) asynchronously while placing a non-destructive loading
-	 * placeholder in the editor, then replaces it cleanly with the formatted result.
+	 * Fetches location (and optionally companion weather, SVG weather icon,
+	 * graphics banner, and pinned map image) asynchronously while placing a
+	 * non-destructive loading placeholder in the editor, then replaces it cleanly.
 	 */
 	async insertIntoEditor(editor: Editor, req: InsertRequest): Promise<void> {
 		const activeTemplate = this.getActiveTemplate(req);
-		const wantsWeather = req.includeWeather || req.mode === "weather-only";
+		const wantsBanner =
+			Boolean(req.includeBanner) ||
+			req.mode === "banner-only" ||
+			templateUsesToken(activeTemplate, "banner_image");
+		const wantsWeather =
+			req.includeWeather || req.mode === "weather-only" || wantsBanner;
 		const wantsMap =
 			Boolean(req.includeMap) ||
 			req.mode === "map-only" ||
@@ -227,10 +273,16 @@ export default class LocationWeatherPlugin extends Plugin {
 
 		const placeholderId = ++this.pendingCounter;
 		let label: string;
-		if (req.mode === "map-only") {
+		if (req.mode === "banner-only") {
+			label = wantsMap
+				? "Generating location banner & map…"
+				: "Generating location & weather banner…";
+		} else if (req.mode === "map-only") {
 			label = "Generating location map…";
 		} else if (req.mode === "weather-only") {
 			label = "Fetching weather…";
+		} else if (wantsBanner) {
+			label = "Fetching location, weather & banner…";
 		} else if (wantsWeather && wantsMap) {
 			label = "Fetching location, weather & map…";
 		} else if (wantsMap) {
@@ -241,7 +293,6 @@ export default class LocationWeatherPlugin extends Plugin {
 			label = "Fetching location…";
 		}
 
-		// Subtle zero-width marker lets us relocate the exact placeholder safely if the user edits above it.
 		const placeholder = `⏳ ${label}${"\u200B".repeat((placeholderId % 5) + 1)}`;
 
 		const insertFrom: EditorPosition = req.replaceRange
@@ -261,7 +312,8 @@ export default class LocationWeatherPlugin extends Plugin {
 		try {
 			const meta = getLocationFormatMeta(req.format);
 			const needsAddress =
-				(req.mode === "location" && meta.needsReverseGeocode) ||
+				((req.mode === "location" || req.mode === "banner-only") &&
+					meta.needsReverseGeocode) ||
 				(req.mode === "map-only" && templateUsesToken(activeTemplate, "location"));
 
 			const resolvedLocation = await this.locationService.getCurrentLocation(
@@ -277,24 +329,58 @@ export default class LocationWeatherPlugin extends Plugin {
 			let currentWeather = undefined;
 			let weatherIconEmbed: string | undefined;
 			if (wantsWeather) {
-				currentWeather = await this.weatherService.getCurrentWeather(
-					resolvedLocation.coordinates,
-					this.settings,
-					req.forceRefresh
-				);
+				try {
+					currentWeather = await this.weatherService.getCurrentWeather(
+						resolvedLocation.coordinates,
+						this.settings,
+						req.forceRefresh
+					);
+				} catch (weatherErr) {
+					// For banner-only or location+banner, still render the banner gracefully if weather API fails
+					if (req.mode === "weather-only" || req.includeWeather) {
+						if (req.mode !== "banner-only") {
+							throw weatherErr;
+						}
+					}
+					const msg = weatherErr instanceof Error ? weatherErr.message : String(weatherErr);
+					new Notice(`Weather unavailable (${msg}) — rendering banner without weather.`, 4000);
+				}
 
-				const needsWeatherIconImage =
-					resolveWeatherIconStyle(this.settings) === "image" ||
-					templateUsesToken(activeTemplate, "weather_icon_image");
+				if (currentWeather && req.mode !== "banner-only") {
+					const needsWeatherIconImage =
+						resolveWeatherIconStyle(this.settings) === "image" ||
+						templateUsesToken(activeTemplate, "weather_icon_image");
 
-				if (needsWeatherIconImage) {
-					const iconAsset = await ensureWeatherIconEmbed(
+					if (needsWeatherIconImage) {
+						const iconAsset = await ensureWeatherIconEmbed(
+							this.app,
+							currentWeather,
+							sourcePath,
+							this.settings
+						);
+						weatherIconEmbed = iconAsset.embedMarkdown;
+					}
+				}
+			}
+
+			let bannerEmbed: string | undefined;
+			if (wantsBanner) {
+				try {
+					const bannerAsset = await createBannerEmbed(
 						this.app,
+						resolvedLocation,
+						req.format,
 						currentWeather,
 						sourcePath,
 						this.settings
 					);
-					weatherIconEmbed = iconAsset.embedMarkdown;
+					bannerEmbed = bannerAsset.embedMarkdown;
+				} catch (bannerErr) {
+					if (req.mode === "banner-only") {
+						throw bannerErr;
+					}
+					const msg = bannerErr instanceof Error ? bannerErr.message : String(bannerErr);
+					new Notice(`Location inserted, but banner failed: ${msg}`, 5000);
 				}
 			}
 
@@ -313,26 +399,32 @@ export default class LocationWeatherPlugin extends Plugin {
 						throw mapErr;
 					}
 					const msg = mapErr instanceof Error ? mapErr.message : String(mapErr);
-					new Notice(`Location inserted, but map image failed: ${msg}`, 5000);
+					new Notice(`Inserted without map image: ${msg}`, 5000);
 				}
 			}
 
+			const includeLocationInOutput =
+				req.mode === "location" ||
+				((req.mode === "map-only" || req.mode === "banner-only") &&
+					templateUsesToken(activeTemplate, "location"));
+			const includeWeatherInOutput =
+				(req.mode === "location" && req.includeWeather) ||
+				req.mode === "weather-only" ||
+				(req.mode === "banner-only" &&
+					templateUsesToken(activeTemplate, "weather"));
+
 			const output = renderOutput({
-				location:
-					req.mode === "location" ||
-					(req.mode === "map-only" && templateUsesToken(activeTemplate, "location"))
-						? resolvedLocation
-						: undefined,
+				location: includeLocationInOutput ? resolvedLocation : undefined,
 				format: req.format,
-				weather: currentWeather,
+				weather: includeWeatherInOutput ? currentWeather : undefined,
 				mapEmbed,
+				bannerEmbed,
 				weatherIconEmbed,
 				settings: this.settings,
 			});
 
 			this.replacePlaceholder(editor, placeholder, insertFrom, placeholderEnd, output);
 		} catch (err) {
-			// Remove placeholder cleanly so failed lookups never leave artifacts in the note
 			this.replacePlaceholder(editor, placeholder, insertFrom, placeholderEnd, "");
 			const message = err instanceof Error ? err.message : String(err);
 			new Notice(`Location & Weather error: ${message}`, 6000);
@@ -346,7 +438,6 @@ export default class LocationWeatherPlugin extends Plugin {
 		expectedTo: EditorPosition,
 		replacement: string
 	): void {
-		// Fast path: placeholder is still right where we inserted it
 		try {
 			const currentText = editor.getRange(expectedFrom, expectedTo);
 			if (currentText === placeholder) {
@@ -364,7 +455,6 @@ export default class LocationWeatherPlugin extends Plugin {
 			// Fall through to full-document search if lines shifted
 		}
 
-		// Fallback: locate the placeholder anywhere in the editor if the user edited above it
 		const lineCount = editor.lineCount();
 		for (let line = 0; line < lineCount; line++) {
 			const text = editor.getLine(line);
